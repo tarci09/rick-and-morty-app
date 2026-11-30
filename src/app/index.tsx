@@ -1,5 +1,13 @@
+import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import { FlatList, Image, StyleSheet, Text, View } from "react-native";
+import {
+  FlatList,
+  Image,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from "react-native";
 
 export type Character = {
   id: number;
@@ -15,6 +23,7 @@ export type Character = {
 export default function Index() {
   const [characters, setCharacters] = useState<Character[]>([]);
   const [errorMsg, setErrorMsg] = useState("");
+  const router = useRouter();
 
   const fetchCharacters = async () => {
     try {
@@ -30,8 +39,18 @@ export default function Index() {
     fetchCharacters();
   }, []);
 
+  const openDetails = (item: Character) => {
+    router.push({
+      pathname: "/character/[id]",
+      params: {
+        id: item.id.toString(),
+        characterData: JSON.stringify(item),
+      },
+    });
+  };
+
   const renderCharacter = ({ item }: { item: Character }) => (
-    <View style={styles.card}>
+    <TouchableOpacity style={styles.card} onPress={() => openDetails(item)}>
       <Image source={{ uri: item.image }} style={styles.avatar} />
       <View style={styles.info}>
         <Text style={styles.name}>{item.name}</Text>
@@ -39,7 +58,7 @@ export default function Index() {
           {item.status} • {item.species}
         </Text>
       </View>
-    </View>
+    </TouchableOpacity>
   );
 
   return (

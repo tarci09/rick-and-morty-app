@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { FlatList, Image, StyleSheet, Text, View } from "react-native";
 
 export type Character = {
   id: number;
@@ -14,14 +14,15 @@ export type Character = {
 
 export default function Index() {
   const [characters, setCharacters] = useState<Character[]>([]);
+  const [errorMsg, setErrorMsg] = useState("");
 
   const fetchCharacters = async () => {
     try {
       const response = await fetch("https://rickandmortyapi.com/api/character");
       const data = await response.json();
       setCharacters(data.results || []);
-    } catch (error) {
-      console.log("Napaka pri nalaganju:", error);
+    } catch (error: any) {
+      setErrorMsg(error?.message || "Napaka pri povezavi");
     }
   };
 
@@ -29,10 +30,27 @@ export default function Index() {
     fetchCharacters();
   }, []);
 
+  const renderCharacter = ({ item }: { item: Character }) => (
+    <View style={styles.card}>
+      <Image source={{ uri: item.image }} style={styles.avatar} />
+      <View style={styles.info}>
+        <Text style={styles.name}>{item.name}</Text>
+        <Text style={styles.details}>
+          {item.status} • {item.species}
+        </Text>
+      </View>
+    </View>
+  );
+
   return (
     <View style={styles.container}>
-      <Text style={styles.title}>Liki iz serije</Text>
-      <Text>Število naloženih likov: {characters.length}</Text>
+      {errorMsg !== "" && <Text style={styles.error}>{errorMsg}</Text>}
+      <FlatList
+        data={characters}
+        keyExtractor={(item) => item.id.toString()}
+        renderItem={renderCharacter}
+        contentContainerStyle={styles.list}
+      />
     </View>
   );
 }
@@ -40,14 +58,42 @@ export default function Index() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
     backgroundColor: "#f5f5f5",
+  },
+  list: {
     padding: 16,
   },
-  title: {
-    fontSize: 22,
+  card: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#ffffff",
+    padding: 12,
+    borderRadius: 10,
+    marginBottom: 12,
+    elevation: 2,
+  },
+  avatar: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    marginRight: 14,
+  },
+  info: {
+    flex: 1,
+  },
+  name: {
+    fontSize: 18,
     fontWeight: "bold",
-    marginBottom: 8,
+    color: "#222222",
+  },
+  details: {
+    fontSize: 14,
+    color: "#666666",
+    marginTop: 4,
+  },
+  error: {
+    color: "red",
+    textAlign: "center",
+    marginTop: 12,
   },
 });

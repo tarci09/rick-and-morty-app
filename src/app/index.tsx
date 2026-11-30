@@ -1,8 +1,10 @@
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import {
+  ActivityIndicator,
   FlatList,
   Image,
+  RefreshControl,
   StyleSheet,
   Text,
   TextInput,
@@ -24,12 +26,20 @@ export type Character = {
 export default function Index() {
   const [characters, setCharacters] = useState<Character[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
   const router = useRouter();
 
-  const fetchCharacters = async (query = "") => {
+  const fetchCharacters = async (query = "", isRefresh = false) => {
     try {
       setErrorMsg("");
+      if (isRefresh) {
+        setRefreshing(true);
+      } else {
+        setLoading(true);
+      }
+
       const trimmed = query.trim();
       const url = trimmed
         ? `https://rickandmortyapi.com/api/character/?name=${encodeURIComponent(
@@ -49,17 +59,28 @@ export default function Index() {
       setCharacters(data.results || []);
     } catch (error: any) {
       setCharacters([]);
-      setErrorMsg(error?.message || "Napaka pri povezavi");
+      setErrorMsg(
+        error?.message
+          ? `Napaka pri nalaganju podatkov: ${error.message}`
+          : "Napaka pri povezavi z API-jem. Preveri internetno povezavo."
+      );
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
     }
   };
 
   useEffect(() => {
     const timer = setTimeout(() => {
-      fetchCharacters(searchQuery);
+      fetchCharacters(searchQuery, false);
     }, 300);
 
     return () => clearTimeout(timer);
   }, [searchQuery]);
+
+  const handleRefresh = () => {
+    fetchCharacters(searchQuery, true);
+  };
 
   const openDetails = (item: Character) => {
     router.push({
@@ -96,17 +117,27 @@ export default function Index() {
 
       {errorMsg !== "" && <Text style={styles.error}>{errorMsg}</Text>}
 
-      <FlatList
-        data={characters}
-        keyExtractor={(item) => item.id.toString()}
-        renderItem={renderCharacter}
-        contentContainerStyle={styles.list}
-        ListEmptyComponent={
-          errorMsg === "" ? (
-            <Text style={styles.emptyText}>Ni likov za prikaz.</Text>
-          ) : null
-        }
-      />
+      {loading && !refreshing ? (
+        <View style={styles.center}>
+          <ActivityIndicator size="large" color="#222222" />
+          <Text style={styles.loadingText}>Nalaganje likov...</Text>
+        </View>
+      ) : (
+        <FlatList
+          data={characters}
+          keyExtractor={(item) => item.id.toString()}
+          renderItem={renderCharacter}
+          contentContainerStyle={styles.list}
+          refreshControl={
+            <RefreshControl refreshing={refreshing} onRefresh={handleRefresh} />
+          }
+          ListEmptyComponent={
+            <Text style={styles.emptyText}>
+              {errorMsg === "" ? "Ni likov za prikaz." : ""}
+            </Text>
+          }
+        />
+      )}
     </View>
   );
 }
@@ -158,6 +189,17 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: "#666666",
     marginTop: 4,
+  },
+  center: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+    padding: 20,
+  },
+  loadingText: {
+    marginTop: 10,
+    fontSize: 15,
+    color: "#555555",
   },
   error: {
     color: "red",

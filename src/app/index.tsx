@@ -23,15 +23,22 @@ export type Character = {
   image: string;
 };
 
+const STATUS_FILTERS = ["All", "Alive", "Dead", "unknown"] as const;
+
 export default function Index() {
   const [characters, setCharacters] = useState<Character[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState<string>("All");
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
   const router = useRouter();
 
-  const fetchCharacters = async (query = "", isRefresh = false) => {
+  const fetchCharacters = async (
+    query = "",
+    status = "All",
+    isRefresh = false
+  ) => {
     try {
       setErrorMsg("");
       if (isRefresh) {
@@ -40,11 +47,13 @@ export default function Index() {
         setLoading(true);
       }
 
-      const trimmed = query.trim();
-      const url = trimmed
-        ? `https://rickandmortyapi.com/api/character/?name=${encodeURIComponent(
-            trimmed
-          )}`
+      const params = new URLSearchParams();
+      if (query.trim()) params.append("name", query.trim());
+      if (status !== "All") params.append("status", status);
+
+      const queryString = params.toString();
+      const url = queryString
+        ? `https://rickandmortyapi.com/api/character/?${queryString}`
         : "https://rickandmortyapi.com/api/character";
 
       const response = await fetch(url);
@@ -52,7 +61,7 @@ export default function Index() {
 
       if (!response.ok || data.error) {
         setCharacters([]);
-        setErrorMsg("Ni zadetkov za iskani niz.");
+        setErrorMsg("Ni zadetkov za izbrane filtre.");
         return;
       }
 
@@ -72,14 +81,14 @@ export default function Index() {
 
   useEffect(() => {
     const timer = setTimeout(() => {
-      fetchCharacters(searchQuery, false);
+      fetchCharacters(searchQuery, statusFilter, false);
     }, 300);
 
     return () => clearTimeout(timer);
-  }, [searchQuery]);
+  }, [searchQuery, statusFilter]);
 
   const handleRefresh = () => {
-    fetchCharacters(searchQuery, true);
+    fetchCharacters(searchQuery, statusFilter, true);
   };
 
   const openDetails = (item: Character) => {
@@ -92,14 +101,28 @@ export default function Index() {
     });
   };
 
+  const getStatusColor = (status: string) => {
+    if (status === "Alive") return "#2ecc71";
+    if (status === "Dead") return "#e74c3c";
+    return "#95a5a6";
+  };
+
   const renderCharacter = ({ item }: { item: Character }) => (
     <TouchableOpacity style={styles.card} onPress={() => openDetails(item)}>
       <Image source={{ uri: item.image }} style={styles.avatar} />
       <View style={styles.info}>
         <Text style={styles.name}>{item.name}</Text>
-        <Text style={styles.details}>
-          {item.status} • {item.species}
-        </Text>
+        <View style={styles.statusRow}>
+          <View
+            style={[
+              styles.statusDot,
+              { backgroundColor: getStatusColor(item.status) },
+            ]}
+          />
+          <Text style={styles.details}>
+            {item.status} • {item.species}
+          </Text>
+        </View>
       </View>
     </TouchableOpacity>
   );
@@ -115,7 +138,36 @@ export default function Index() {
         clearButtonMode="while-editing"
       />
 
-      {errorMsg !== "" && <Text style={styles.error}>{errorMsg}</Text>}
+      <View style={styles.filterRow}>
+        {STATUS_FILTERS.map((status) => {
+          const active = statusFilter === status;
+          return (
+            <TouchableOpacity
+              key={status}
+              style={[styles.filterBtn, active && styles.filterBtnActive]}
+              onPress={() => setStatusFilter(status)}
+            >
+              <Text
+                style={[styles.filterText, active && styles.filterTextActive]}
+              >
+                {status === "All" ? "Vsi" : status}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
+      </View>
+
+      {errorMsg !== "" && (
+        <View style={styles.errorBox}>
+          <Text style={styles.error}>{errorMsg}</Text>
+          <TouchableOpacity
+            style={styles.retryBtn}
+            onPress={() => fetchCharacters(searchQuery, statusFilter, false)}
+          >
+            <Text style={styles.retryText}>Poskusi znova</Text>
+          </TouchableOpacity>
+        </View>
+      )}
 
       {loading && !refreshing ? (
         <View style={styles.center}>
@@ -151,13 +203,41 @@ const styles = StyleSheet.create({
     backgroundColor: "#ffffff",
     marginHorizontal: 16,
     marginTop: 14,
-    marginBottom: 4,
+    marginBottom: 8,
     paddingHorizontal: 14,
     paddingVertical: 10,
     borderRadius: 10,
     borderWidth: 1,
     borderColor: "#dddddd",
     fontSize: 16,
+  },
+  filterRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginHorizontal: 16,
+    marginBottom: 6,
+    gap: 8,
+  },
+  filterBtn: {
+    flex: 1,
+    backgroundColor: "#ffffff",
+    paddingVertical: 8,
+    borderRadius: 8,
+    alignItems: "center",
+    borderWidth: 1,
+    borderColor: "#dddddd",
+  },
+  filterBtnActive: {
+    backgroundColor: "#222222",
+    borderColor: "#222222",
+  },
+  filterText: {
+    fontSize: 13,
+    fontWeight: "600",
+    color: "#333333",
+  },
+  filterTextActive: {
+    color: "#ffffff",
   },
   list: {
     padding: 16,
@@ -185,10 +265,20 @@ const styles = StyleSheet.create({
     fontWeight: "bold",
     color: "#222222",
   },
+  statusRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginTop: 4,
+  },
+  statusDot: {
+    width: 9,
+    height: 9,
+    borderRadius: 5,
+    marginRight: 6,
+  },
   details: {
     fontSize: 14,
     color: "#666666",
-    marginTop: 4,
   },
   center: {
     flex: 1,
@@ -201,11 +291,27 @@ const styles = StyleSheet.create({
     fontSize: 15,
     color: "#555555",
   },
+  errorBox: {
+    alignItems: "center",
+    marginTop: 10,
+    marginBottom: 4,
+    paddingHorizontal: 16,
+  },
   error: {
     color: "red",
     textAlign: "center",
-    marginTop: 12,
+    marginBottom: 8,
+  },
+  retryBtn: {
+    backgroundColor: "#222222",
     paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 8,
+  },
+  retryText: {
+    color: "#ffffff",
+    fontWeight: "600",
+    fontSize: 14,
   },
   emptyText: {
     textAlign: "center",
